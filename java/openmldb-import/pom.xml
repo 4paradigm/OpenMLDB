@@ -94,7 +94,7 @@
             <groupId>com.google.guava</groupId>
             <artifactId>guava</artifactId>
             <!-- hadoop-common 3.2.2 needs -->
-            <version>32.0.0-jre</version>
+            <version>33.7.2-jre</version>
         </dependency>
 
         <!-- https://mvnrepository.com/artifact/org.apache.hadoop/hadoop-annotations -->
