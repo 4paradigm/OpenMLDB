@@ -677,11 +677,9 @@ void DefaultUdfLibrary::Init() {
 }
 
 void DefaultUdfLibrary::InitStringUdf() {
-    RegisterExternalTemplate<v1::ToHex>("hex")
-        .args_in<int16_t, int32_t, int64_t, float, double>()
-        .return_by_arg(true)
-        .doc(R"(
-            @brief Convert number to hexadecimal. If double, convert to hexadecimal after rounding.
+    const std::string hex_doc =
+        R"(
+            @brief Convert number or string to hexadecimal. If float or double, convert to hexadecimal after rounding.
 
             Example:
 
@@ -692,22 +690,20 @@ void DefaultUdfLibrary::InitStringUdf() {
                 --output "11"
                 select hex(17.5);
                 --output "12"
+                select hex("Spark SQL");
+                --output "537061726B2053514C"
             @endcode
-            @since 0.6.0)");
+            @since 0.6.0)";
+
+    RegisterExternalTemplate<v1::ToHex>("hex")
+        .args_in<int16_t, int32_t, int64_t, float, double>()
+        .return_by_arg(true)
+        .doc(hex_doc);
 
     RegisterExternal("hex")
         .args<StringRef>(static_cast<void (*)(StringRef*, StringRef*)>(udf::v1::hex))
         .return_by_arg(true)
-        .doc(R"(
-            @brief Convert integer to hexadecimal.
-
-            Example:
-
-            @code{.sql}
-                select hex("Spark SQL");
-                --output "537061726B2053514C"
-            @endcode
-            @since 0.6.0)");
+        .doc(hex_doc);
 
     RegisterExternal("unhex")
         .args<StringRef>(reinterpret_cast<void*>(static_cast<void (*)(StringRef*, StringRef*, bool*)>(udf::v1::unhex)))
@@ -730,11 +726,9 @@ void DefaultUdfLibrary::InitStringUdf() {
             @endcode
             @since 0.7.0)");
 
-    RegisterExternalTemplate<v1::ToString>("string")
-        .args_in<int16_t, int32_t, int64_t, float, double>()
-        .return_by_arg(true)
-        .doc(R"(
-            @brief Return string converted from numeric expression
+    const std::string string_doc =
+        R"(
+            @brief Return string converted from numeric, bool, timestamp, or date expression.
 
             Example:
 
@@ -744,56 +738,43 @@ void DefaultUdfLibrary::InitStringUdf() {
 
                 select string(1.23);
                 -- output "1.23"
-            @endcode
-            @since 0.1.0)");
 
-    RegisterExternal("string")
-        .args<bool>(static_cast<void (*)(bool, StringRef*)>(
-                        udf::v1::bool_to_string))
-        .return_by_arg(true)
-        .doc(R"(
-            @brief Return string converted from bool expression
-
-            Example:
-
-            @code{.sql}
                 select string(true);
                 -- output "true"
 
                 select string(false);
                 -- output "false"
+
+                select string(timestamp(1590115420000));
+                -- output "2020-05-22 10:43:40"
+
+                select string(date("2020-05-22"));
+                -- output "2020-05-22"
             @endcode
-            @since 0.1.0)");
+            @since 0.1.0)";
+
+    RegisterExternalTemplate<v1::ToString>("string")
+        .args_in<int16_t, int32_t, int64_t, float, double>()
+        .return_by_arg(true)
+        .doc(string_doc);
+
+    RegisterExternal("string")
+        .args<bool>(static_cast<void (*)(bool, StringRef*)>(
+                        udf::v1::bool_to_string))
+        .return_by_arg(true)
+        .doc(string_doc);
     RegisterExternal("string")
         .args<Timestamp>(
             static_cast<void (*)(Timestamp*, StringRef*)>(
                 udf::v1::timestamp_to_string))
         .return_by_arg(true)
-        .doc(R"(
-            @brief Return string converted from timestamp expression
-
-            Example:
-
-            @code{.sql}
-                select string(timestamp(1590115420000));
-                -- output "2020-05-22 10:43:40"
-            @endcode
-            @since 0.1.0)");
+        .doc(string_doc);
 
     RegisterExternal("string")
         .args<Date>(static_cast<void (*)(Date*, StringRef*)>(
                         udf::v1::date_to_string))
         .return_by_arg(true)
-        .doc(R"(
-            @brief Return string converted from timestamp expression
-
-            Example:
-
-            @code{.sql}
-                select string(timestamp(1590115420000));
-                -- output "2020-05-22 10:43:40"
-            @endcode
-            @since 0.1.0)");
+        .doc(string_doc);
 
     RegisterCodeGenUdf("concat").variadic_args<>(
         /* infer */
@@ -852,15 +833,16 @@ void DefaultUdfLibrary::InitStringUdf() {
                 @endcode
                 @since 0.1.0)");
 
-    RegisterExternal("substring")
-        .args<StringRef, int32_t>(
-            static_cast<void (*)(StringRef*, int32_t,
-                                 StringRef*)>(udf::v1::sub_string))
-        .return_by_arg(true)
-        .doc(R"(
-            @brief Return a substring from string `str` starting at position `pos `.
+    const std::string substring_doc =
+        R"(
+            @brief Return a substring from string `str` starting at position `pos`.
+            If `len` is specified, return a substring `len` characters long.
 
             Note: This function equals the `substr()` function.
+
+            - If `pos` is positive, the beginning of the substring is `pos` characters from the start of string.
+            - If `pos` is negative, the beginning of the substring is `pos` characters from the end of the string,
+              rather than the beginning.
 
             Example:
 
@@ -871,28 +853,6 @@ void DefaultUdfLibrary::InitStringUdf() {
 
                 select substring("hello world", 2);
                 -- output "llo world"
-            @endcode
-
-            @param str
-            @param pos define the beginning of the substring.
-
-            - If `pos` is positive, the beginning of the substring is `pos` characters from the start of string.
-            - If `pos` is negative, the beginning of the substring is `pos` characters from the end of the string, rather than the beginning.
-
-            @since 0.1.0)");
-
-    RegisterExternal("substring")
-        .args<StringRef, int32_t, int32_t>(
-            static_cast<void (*)(StringRef*, int32_t, int32_t,
-                                 StringRef*)>(udf::v1::sub_string))
-        .return_by_arg(true)
-        .doc(R"(
-            @brief Return a substring `len` characters long from string str, starting at position `pos`.
-            Alias function: `substr`
-
-            Example:
-
-            @code{.sql}
 
                 select substr("hello world", 3, 6);
                 -- output "llo wo"
@@ -900,57 +860,65 @@ void DefaultUdfLibrary::InitStringUdf() {
             @endcode
 
             @param str
-            @param pos: define the beginning of the substring.
+            @param pos define the beginning of the substring.
+            @param len (optional) length of substring. If len is less than 1, the result is the empty string.
 
-             - If `pos` is positive, the beginning of the substring is `pos` characters from the start of string.
-             - If `pos` is negative, the beginning of the substring is `pos` characters from the end of the string, rather than the beginning.
+            @since 0.1.0)";
 
-            @param len length of substring. If len is less than 1, the result is the empty string.
+    RegisterExternal("substring")
+        .args<StringRef, int32_t>(
+            static_cast<void (*)(StringRef*, int32_t,
+                                 StringRef*)>(udf::v1::sub_string))
+        .return_by_arg(true)
+        .doc(substring_doc);
 
-            @since 0.1.0)");
+    RegisterExternal("substring")
+        .args<StringRef, int32_t, int32_t>(
+            static_cast<void (*)(StringRef*, int32_t, int32_t,
+                                 StringRef*)>(udf::v1::sub_string))
+        .return_by_arg(true)
+        .doc(substring_doc);
 
     RegisterAlias("substr", "substring");
 
-    RegisterExternal("locate")
-    .args<StringRef, StringRef>(
-        static_cast<int32_t (*)(StringRef*, StringRef*)>(udf::v1::locate))
-    .doc(R"(
-        @brief Returns the position of the first occurrence of substr in str. The given pos and return value are 1-based.
-                This is a version of the `locate` function where `pos` has a default value of 1.
+    const std::string locate_doc =
+        R"(
+            @brief Returns the position of the first occurrence of substr in str (after position pos if specified).
+            The given pos and return value are 1-based.
 
-        Example:
-
-        @code{.sql}
-
-            select locate("wo", "hello world");
-            --output 7
-            
-        @endcode)");
-
-    RegisterExternal("locate")
-        .args<StringRef, StringRef, int32_t>(
-            static_cast<int32_t (*)(StringRef*, StringRef*, int32_t)>(udf::v1::locate))
-        .doc(R"(
-            @brief Returns the position of the first occurrence of substr in str after position pos. The given pos and return value are 1-based.
+            - If `pos` is not specified, it has a default value of 1.
+            - Negative `pos` is illegal and will return 0 directly.
+            - If `substr` is "" and `pos <= len(str) + 1`, return `pos`; otherwise return 0.
 
             Example:
 
             @code{.sql}
 
+                select locate("wo", "hello world");
+                --output 7
+
                 select locate("wo", "hello world", 2);
                 --output 7
-                
+
                 select locate("Wo", "hello world", 2);
                 --output 0
-                
+
             @endcode
 
             @param substr
             @param str
-            @param pos: define the beginning search position of the str.
-             - Negative value is illegal and will return 0 directly;
-             - If substr is "" and pos less equal len(str) + 1, return pos, other case return 0;
-        )");
+            @param pos (optional) define the beginning search position of the str.
+        )";
+
+    RegisterExternal("locate")
+        .args<StringRef, StringRef>(
+            static_cast<int32_t (*)(StringRef*, StringRef*)>(udf::v1::locate))
+        .doc(locate_doc);
+
+    RegisterExternal("locate")
+        .args<StringRef, StringRef, int32_t>(
+            static_cast<int32_t (*)(StringRef*, StringRef*, int32_t)>(udf::v1::locate))
+        .doc(locate_doc);
 
     RegisterExternal("strcmp")
         .args<StringRef, StringRef>(
@@ -973,51 +941,45 @@ void DefaultUdfLibrary::InitStringUdf() {
             @endcode
 
             @since 0.1.0)");
-    RegisterExternal("date_format")
-        .args<Timestamp, StringRef>(
-            static_cast<void (*)(Timestamp*, StringRef*,
-                                 StringRef*)>(udf::v1::date_format))
-        .return_by_arg(true)
-        .doc(R"(
-            @brief Formats the datetime value according to the format string.
+
+    const std::string date_format_doc =
+        R"(
+            @brief Formats the datetime or date value according to the format string.
 
             Example:
 
             @code{.sql}
                 select date_format(timestamp(1590115420000),"%Y-%m-%d %H:%M:%S");
                 --output "2020-05-22 10:43:40"
-            @endcode)");
+
+                select date_format(date(timestamp(1590115420000)),"%Y-%m-%d");
+                --output "2020-05-22"
+            @endcode)";
+
+    RegisterExternal("date_format")
+        .args<Timestamp, StringRef>(
+            static_cast<void (*)(Timestamp*, StringRef*,
+                                 StringRef*)>(udf::v1::date_format))
+        .return_by_arg(true)
+        .doc(date_format_doc);
     RegisterExternal("date_format")
         .args<Date, StringRef>(
             static_cast<void (*)(Date*, StringRef*,
                                  StringRef*)>(udf::v1::date_format))
         .return_by_arg(true)
-        .doc(R"(
-            @brief Formats the date value according to the format string.
-
-            Example:
-
-            @code{.sql}
-                select date_format(date(timestamp(1590115420000)),"%Y-%m-%d");
-                --output "2020-05-22"
-            @endcode)");
+        .doc(date_format_doc);
     /// Escape is Nullable
     /// if escape is null, we will deal with it. Regarding it as an empty string. See more details in udf::v1::ilike
-    RegisterExternal("like_match")
-        .args<StringRef, StringRef, StringRef>(reinterpret_cast<void*>(
-            static_cast<void (*)(StringRef*, StringRef*, StringRef*, bool*, bool*)>(
-                udf::v1::like)))
-        .return_by_arg(true)
-        .returns<Nullable<bool>>()
-        .doc(R"r(
+    const std::string like_match_doc =
+        R"r(
                 @brief pattern match same as LIKE predicate
 
                 Rules:
                 1. Special characters:
                    - underscore(_): exact one character
-                   - precent(%): zero or more characters.
+                   - percent(%): zero or more characters.
                 2. Escape character:
-                   - backslash(\) is the default escape character
+                   - backslash(\) is the default escape character (when `escape` is omitted)
                    - length of <escape character> must <= 1
                    - if <escape character> is empty, escape feature is disabled
                 3. case sensitive
@@ -1027,6 +989,12 @@ void DefaultUdfLibrary::InitStringUdf() {
                 Example:
 
                 @code{.sql}
+                    select like_match('Mike', 'Mi_k')
+                    -- output: true
+
+                    select like_match('Mike', 'mi_k')
+                    -- output: false
+
                     select like_match('Mike', 'Mi_e', '\\')
                     -- output: true
 
@@ -1047,69 +1015,50 @@ void DefaultUdfLibrary::InitStringUdf() {
 
                 @param pattern: the glob match pattern
 
-                @param escape: escape character
+                @param escape: (optional) escape character, defaults to backslash(\)
 
                 @since 0.4.0
-        )r");
+        )r";
+    RegisterExternal("like_match")
+        .args<StringRef, StringRef, StringRef>(reinterpret_cast<void*>(
+            static_cast<void (*)(StringRef*, StringRef*, StringRef*, bool*, bool*)>(
+                udf::v1::like)))
+        .return_by_arg(true)
+        .returns<Nullable<bool>>()
+        .doc(like_match_doc);
     RegisterExternal("like_match")
         .args<StringRef, StringRef>(reinterpret_cast<void*>(
             static_cast<void (*)(StringRef*, StringRef*, bool*, bool*)>(udf::v1::like)))
         .return_by_arg(true)
         .returns<Nullable<bool>>()
-        .doc(R"r(
-                @brief pattern match same as LIKE predicate
-
-                Rules:
-                1. Special characters:
-                   - underscore(_): exact one character
-                   - precent(%): zero or more characters.
-                2. Escape character is backslash(\) by default
-                3. case sensitive
-                4. backslash: sql string literal use backslash(\) for escape sequences, write '\\' as backslash itself
-                5. if one or more of target, pattern then the result is null
-
-                Example:
-
-                @code{.sql}
-                    select like_match('Mike', 'Mi_k')
-                    -- output: true
-                    select like_match('Mike', 'mi_k')
-                    -- output: false
-                @endcode
-
-                @param target: string to match
-
-                @param pattern: the glob match pattern
-
-                @since 0.4.0
-        )r");
+        .doc(like_match_doc);
     /// Escape is Nullable
     /// if escape is null, we will deal with it. Regarding it as an empty string. See more details in udf::v1::ilike
-    RegisterExternal("ilike_match")
-        .args<StringRef, StringRef, StringRef>(reinterpret_cast<void*>(
-            static_cast<void (*)(StringRef*, StringRef*, StringRef*, bool*, bool*)>(
-                udf::v1::ilike)))
-        .return_by_arg(true)
-        .returns<Nullable<bool>>()
-        .doc(R"r(
+    const std::string ilike_match_doc =
+        R"r(
                 @brief pattern match same as ILIKE predicate
 
                 Rules:
                 1. Special characters:
                    - underscore(_): exact one character
-                   - precent(%): zero or more characters.
+                   - percent(%): zero or more characters.
                 2. Escape character:
-                   - backslash(\) is the default escape character
+                   - backslash(\) is the default escape character (when `escape` is omitted)
                    - length of <escape character> must <= 1
-                   - if <escape character> is empty, escape feautre is disabled
+                   - if <escape character> is empty, escape feature is disabled
                 3. case insensitive
                 4. backslash: sql string literal use backslash(\) for escape sequences, write '\\' as backslash itself
                 5. if one or more of target, pattern and escape are null values, then the result is null
 
-
                 Example:
 
                 @code{.sql}
+                    select ilike_match('Mike', 'Mi_k')
+                    -- output: true
+
+                    select ilike_match('Mike', 'mi_k')
+                    -- output: true
+
                     select ilike_match('Mike', 'mi_e', '\\')
                     -- output: true
 
@@ -1130,50 +1079,25 @@ void DefaultUdfLibrary::InitStringUdf() {
 
                 @param pattern: the glob match pattern
 
-                @param escape: escape character
+                @param escape: (optional) escape character, defaults to backslash(\)
 
                 @since 0.4.0
-        )r");
+        )r";
+    RegisterExternal("ilike_match")
+        .args<StringRef, StringRef, StringRef>(reinterpret_cast<void*>(
+            static_cast<void (*)(StringRef*, StringRef*, StringRef*, bool*, bool*)>(
+                udf::v1::ilike)))
+        .return_by_arg(true)
+        .returns<Nullable<bool>>()
+        .doc(ilike_match_doc);
     RegisterExternal("ilike_match")
         .args<StringRef, StringRef>(reinterpret_cast<void*>(
             static_cast<void (*)(StringRef*, StringRef*, bool*, bool*)>(udf::v1::ilike)))
         .return_by_arg(true)
         .returns<Nullable<bool>>()
-        .doc(R"r(
-                @brief pattern match same as ILIKE predicate
-
-                Rules:
-                1. Special characters:
-                   - underscore(_): exact one character
-                   - precent(%): zero or more characters.
-                2. Escape character: backslash(\) is the default escape character
-                3. case insensitive
-                4. backslash: sql string literal use backslash(\) for escape sequences, write '\\' as backslash itself
-                5. Return NULL if target or pattern is NULL
-
-                Example:
-
-                @code{.sql}
-                    select ilike_match('Mike', 'Mi_k')
-                    -- output: true
-
-                    select ilike_match('Mike', 'mi_k')
-                    -- output: true
-                @endcode
-
-                @param target: string to match
-
-                @param pattern: the glob match pattern
-
-                @since 0.4.0
-        )r");
-    RegisterExternal("regexp_like")
-        .args<StringRef, StringRef, StringRef>(reinterpret_cast<void*>(
-            static_cast<void (*)(StringRef*, StringRef*, StringRef*, bool*, bool*)>(
-                udf::v1::regexp_like)))
-        .return_by_arg(true)
-        .returns<Nullable<bool>>()
-        .doc(R"r(
+        .doc(ilike_match_doc);
+    const std::string regexp_like_doc =
+        R"r(
                 @brief pattern match same as RLIKE predicate (based on RE2)
 
                 Rules:
@@ -1190,7 +1114,7 @@ void DefaultUdfLibrary::InitStringUdf() {
                      As the first character in a regular expression, a caret identifies the beginning of a term. In this context, the caret is often referred to as an anchor character.
                    - dollar sign ($) : as the last character in a regular expression, a dollar sign identifies the end of a term. In this context, the dollar sign is often referred to as an anchor character.
                    - backslash (\) : used to invoke the actual character value for a metacharacter in a regular expression.
-                2. Default flags parameter: 'c'
+                2. Default flags parameter: 'c' (case sensitive)
                 3. backslash: sql string literal use backslash(\) for escape sequences, write '\\' as backslash itself
                 4. if one or more of target, pattern and flags are null values, then the result is null
 
@@ -1214,54 +1138,24 @@ void DefaultUdfLibrary::InitStringUdf() {
 
                 @param pattern: the regular expression match pattern
 
-                @param flags: specifies the matching behavior of the regular expression function. 'c': case-sensitive matching(default); 'i': case-insensitive matching; 'm': multi-line mode; 'e': Extracts sub-matches(ignored here); 's': Enables the POSIX wildcard character . to match new line.
+                @param flags: (optional) specifies the matching behavior of the regular expression function. 'c': case-sensitive matching(default); 'i': case-insensitive matching; 'm': multi-line mode; 'e': Extracts sub-matches(ignored here); 's': Enables the POSIX wildcard character . to match new line.
 
                 @since 0.6.1
-        )r");
+        )r";
+    RegisterExternal("regexp_like")
+        .args<StringRef, StringRef, StringRef>(reinterpret_cast<void*>(
+            static_cast<void (*)(StringRef*, StringRef*, StringRef*, bool*, bool*)>(
+                udf::v1::regexp_like)))
+        .return_by_arg(true)
+        .returns<Nullable<bool>>()
+        .doc(regexp_like_doc);
     RegisterExternal("regexp_like")
         .args<StringRef, StringRef>(reinterpret_cast<void*>(
             static_cast<void (*)(StringRef*, StringRef*, bool*, bool*)>(
                 udf::v1::regexp_like)))
         .return_by_arg(true)
         .returns<Nullable<bool>>()
-        .doc(R"r(
-                @brief pattern match same as RLIKE predicate (based on RE2)
-
-                Rules:
-                1. Accept standard POSIX (egrep) syntax regular expressions
-                   - dot (.) : matches any single-width ASCII character in an expression, with the exception of line break characters.
-                   - asterisk (*) : matches the preceding token zero or more times.
-                   - plus sign (+) : matches the preceding token one or more times.
-                   - question mark (?) : identifies the preceding character as being optional.
-                   - vertical bar (|) : separates tokens, one of which must be matched, much like a logical OR statement.
-                   - parenthesis ('(' and ')') : groups multiple tokens together to disambiguate or simplify references to them.
-                   - open square bracket ([) and close square bracket (]) : enclose specific characters or a range of characters to be matched. The characters enclosed inside square brackets are known as a character class.
-                   - caret (^) : the caret has two different meanings in a regular expression, depending on where it appears:
-                     As the first character in a character class, a caret negates the characters in that character class.
-                     As the first character in a regular expression, a caret identifies the beginning of a term. In this context, the caret is often referred to as an anchor character.
-                   - dollar sign ($) : as the last character in a regular expression, a dollar sign identifies the end of a term. In this context, the dollar sign is often referred to as an anchor character.
-                   - backslash (\) : used to invoke the actual character value for a metacharacter in a regular expression.
-                2. case sensitive
-                3. backslash: sql string literal use backslash(\) for escape sequences, write '\\' as backslash itself
-                4. Return NULL if target or pattern is NULL
-
-                Example:
-
-                @code{.sql}
-                    select regexp_like('Mike', 'Mi.k')
-                    -- output: true
-
-                    select regexp_like('append', 'ap*end')
-                    -- output: true
-
-                @endcode
-
-                @param target: string to match
-
-                @param pattern: the regular expression match pattern
-
-                @since 0.6.1
-        )r");
+        .doc(regexp_like_doc);
     RegisterExternal("ucase")
         .args<StringRef>(
             reinterpret_cast<void*>(static_cast<void (*)(StringRef*, StringRef*, bool*)>(udf::v1::ucase)))
@@ -1337,12 +1231,8 @@ void DefaultUdfLibrary::InitStringUdf() {
             @since 0.6.0)");
     RegisterAlias("character_length", "char_length");
 
-    RegisterExternal("replace")
-        .args<StringRef, StringRef, StringRef>(reinterpret_cast<void*>(
-            static_cast<void (*)(StringRef*, StringRef*, StringRef*, StringRef*, bool*)>(udf::v1::replace)))
-        .return_by_arg(true)
-        .returns<Nullable<StringRef>>()
-        .doc(R"r(
+    const std::string replace_doc =
+        R"r(
              @brief replace(str, search[, replace]) - Replaces all occurrences of `search` with `replace`
 
              if replace is not given or is empty string, matched `search`s removed from final string
@@ -1352,29 +1242,27 @@ void DefaultUdfLibrary::InitStringUdf() {
              @code{.sql}
                 select replace("ABCabc", "abc", "ABC")
                 -- output "ABCABC"
+
+                select replace("ABCabc", "abc")
+                -- output "ABC"
              @endcode
 
              @since 0.5.2
-             )r");
+             )r";
+
+    RegisterExternal("replace")
+        .args<StringRef, StringRef, StringRef>(reinterpret_cast<void*>(
+            static_cast<void (*)(StringRef*, StringRef*, StringRef*, StringRef*, bool*)>(udf::v1::replace)))
+        .return_by_arg(true)
+        .returns<Nullable<StringRef>>()
+        .doc(replace_doc);
 
     RegisterExternal("replace")
         .args<StringRef, StringRef>(reinterpret_cast<void*>(
             static_cast<void (*)(StringRef*, StringRef*, StringRef*, bool*)>(udf::v1::replace)))
         .return_by_arg(true)
         .returns<Nullable<StringRef>>()
-        .doc(R"r(
-             @brief replace(str, search[, replace]) - Replaces all occurrences of `search` with `replace`
-
-             if replace is not given or is empty string, matched `search`s removed from final string
-
-             Example:
-
-             @code{.sql}
-                select replace("ABCabc", "abc")
-                -- output "ABC"
-             @endcode
-             @since 0.5.2
-             )r");
+        .doc(replace_doc);
 }
 
 void DefaultUdfLibrary::InitMathUdf() {
