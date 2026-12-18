@@ -93,7 +93,7 @@ class RPC:
 
     def search_in(self, typ, info):
         for item in typ:
-            if info in item.keys():
+            if info in item:
                 return item[info]
 
     def __call__(self, operation, field):
