@@ -30,7 +30,8 @@ class LogParser:
         self._load_conf()
 
     def _load_conf(self):
-        self.errs = yaml.safe_load(open(self.conf_file))["errors"]
+        with open(self.conf_file) as f:
+            self.errs = yaml.safe_load(f)["errors"]
 
     def parse_log(self, log: str):
         log_rows = log.split("\n")
