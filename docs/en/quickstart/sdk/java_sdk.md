@@ -70,11 +70,11 @@ All SQL commands can be executed using `Statement`, both in online and offline m
 
 ```java
 Statement stmt = connection.createStatement();
-stmt.execute("SET @@execute_mode='offline"); // Switch to offline mode
+stmt.execute("SET @@execute_mode='offline'"); // Switch to offline mode
 stmt.execute("SELECT * from t1"); // Offline select
 ResultSet res = stmt.getResultSet(); // The ResultSet of the previous execute
 
-stmt.execute("SET @@execute_mode='online"); // Switch to online mode
+stmt.execute("SET @@execute_mode='online'"); // Switch to online mode
 res = stmt.executeQuery("SELECT * from t1"); // For online mode, select or executeQuery can directly obtain the ResultSet result.
 ```
 

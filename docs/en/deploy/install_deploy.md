@@ -347,7 +347,7 @@ sbin/stop-all.sh
 If you need to clean up data and logs for all services, you can execute the following script:
 
 ```bash
-sbin/clean-all.sh
+sbin/clear-all.sh
 ```
 If you need to retain cluster data, please do not execute this script.
 
