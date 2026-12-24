@@ -25,6 +25,7 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 #include "absl/algorithm/container.h"
 #include "absl/cleanup/cleanup.h"
@@ -4212,6 +4213,113 @@ TEST_P(StripSpaceTest, Correctness) {
     std::string output;
     StripStartingSpaceOfLastStmt(cs.first, &output);
     EXPECT_EQ(cs.second, output);
+}
+
+TEST_F(SqlCmdTest, ExecuteInsertErrorDetail) {
+    auto* router = cluster_cli.sr;
+    ASSERT_TRUE(router != nullptr);
+
+    std::string db = "db_ins_err_" + GenRand();
+    std::string t_legacy = "t_legacy_" + GenRand();
+    std::string t_codegen = "t_codegen_" + GenRand();
+    ::hybridse::sdk::Status status;
+    router->ExecuteSQL("SET @@execute_mode='online';", &status);
+    ASSERT_TRUE(status.IsOK()) << status.msg;
+    ASSERT_TRUE(router->CreateDB(db, &status)) << status.msg;
+
+    std::string ddl_legacy =
+        "create table " + t_legacy +
+        " (col1 string, col2 bigint, index(key=col1, ts=col2)) options(partitionnum=1, replicanum=1);";
+    ASSERT_TRUE(router->ExecuteDDL(db, ddl_legacy, &status)) << status.msg;
+
+    std::string ddl_codegen = "create table " + t_codegen +
+                              " (col1 string, col2 bigint, col3 map<string, int>, index(key=col1, ts=col2)) "
+                              "options(partitionnum=1, replicanum=1);";
+    ASSERT_TRUE(router->ExecuteDDL(db, ddl_codegen, &status)) << status.msg;
+    ASSERT_TRUE(router->RefreshCatalog());
+
+    // 1. Row build failure (negative timestamp) in multi-row insert preserves row index and reason
+    std::string bad_ts_sql = "insert into " + t_legacy + " values('ok_key', 100), ('bad_key', -10);";
+    EXPECT_FALSE(router->ExecuteInsert(db, bad_ts_sql, &status));
+    EXPECT_FALSE(status.IsOK());
+    EXPECT_NE(status.msg.find("insert values 1 failed, failed rows peek: row[1]: fail to build row"), std::string::npos)
+        << status.msg;
+    auto rs = router->ExecuteSQL(db, "select col1, col2 from " + t_legacy + ";", &status);
+    ASSERT_TRUE(rs != nullptr) << status.msg;
+    EXPECT_EQ(1, rs->Size());
+
+    // Locate tablet endpoints for t_legacy and t_codegen
+    std::vector<::openmldb::nameserver::TableInfo> tables;
+    ASSERT_TRUE(mc_->GetNsClient()->ShowDBTable(db, &tables).OK());
+    std::string legacy_ep;
+    std::string codegen_ep;
+    for (const auto& t : tables) {
+        if (t.name() == t_legacy) {
+            legacy_ep = t.table_partition(0).partition_meta(0).endpoint();
+        } else if (t.name() == t_codegen) {
+            codegen_ep = t.table_partition(0).partition_meta(0).endpoint();
+        }
+    }
+    ASSERT_FALSE(legacy_ep.empty());
+    ASSERT_FALSE(codegen_ep.empty());
+
+    // 2. PutRow failure on legacy path (single-row, ExecuteSQL path, and >10 rows peek cap)
+    auto* legacy_tb_client = mc_->GetTabletClient(legacy_ep);
+    ASSERT_TRUE(legacy_tb_client != nullptr);
+    ASSERT_TRUE(legacy_tb_client->SetMode(true));
+    {
+        absl::Cleanup restore_legacy = [legacy_tb_client]() { legacy_tb_client->SetMode(false); };
+
+        EXPECT_FALSE(router->ExecuteInsert(db, "insert into " + t_legacy + " values('k1', 200);", &status));
+        EXPECT_FALSE(status.IsOK());
+        EXPECT_NE(status.msg.find("insert values 1 failed, failed rows peek: row[0]: "), std::string::npos)
+            << status.msg;
+        EXPECT_NE(status.msg.find("put failed"), std::string::npos) << status.msg;
+        EXPECT_NE(status.msg.find("is follower cluster"), std::string::npos) << status.msg;
+
+        router->ExecuteSQL(db, "insert into " + t_legacy + " values('k2', 300);", &status);
+        EXPECT_FALSE(status.IsOK());
+        EXPECT_NE(status.msg.find("put failed"), std::string::npos) << status.msg;
+        EXPECT_NE(status.msg.find("is follower cluster"), std::string::npos) << status.msg;
+
+        std::string twelve_rows_sql = "insert into " + t_legacy + " values";
+        for (int i = 0; i < 12; ++i) {
+            twelve_rows_sql +=
+                (i == 0 ? "(" : ", (") + std::string("'m") + std::to_string(i) + "', " + std::to_string(1000 + i) + ")";
+        }
+        twelve_rows_sql += ";";
+        EXPECT_FALSE(router->ExecuteInsert(db, twelve_rows_sql, &status));
+        EXPECT_NE(status.msg.find("insert values 12 failed, failed rows peek: "), std::string::npos) << status.msg;
+        EXPECT_NE(status.msg.find("row[0]: "), std::string::npos) << status.msg;
+        EXPECT_NE(status.msg.find("row[9]: "), std::string::npos) << status.msg;
+        EXPECT_EQ(status.msg.find("row[10]: "), std::string::npos) << status.msg;
+    }
+
+    // Reusing non-OK status on a subsequent valid insert resets status to OK
+    ASSERT_TRUE(router->ExecuteInsert(db, "insert into " + t_legacy + " values('k_recover', 400);", &status));
+    EXPECT_TRUE(status.IsOK()) << status.msg;
+
+    // 3. PutRow failure and recovery on codegen_rows path (MAP column table)
+    auto* codegen_tb_client = mc_->GetTabletClient(codegen_ep);
+    ASSERT_TRUE(codegen_tb_client != nullptr);
+    ASSERT_TRUE(codegen_tb_client->SetMode(true));
+    {
+        absl::Cleanup restore_codegen = [codegen_tb_client]() { codegen_tb_client->SetMode(false); };
+
+        EXPECT_FALSE(
+            router->ExecuteInsert(db, "insert into " + t_codegen + " values('k1', 100, map('a', 1));", &status));
+        EXPECT_FALSE(status.IsOK());
+        EXPECT_NE(status.msg.find("insert values 1 failed, failed rows peek: row[0]: "), std::string::npos)
+            << status.msg;
+        EXPECT_NE(status.msg.find("put failed"), std::string::npos) << status.msg;
+        EXPECT_NE(status.msg.find("is follower cluster"), std::string::npos) << status.msg;
+    }
+    ASSERT_TRUE(router->ExecuteInsert(db, "insert into " + t_codegen + " values('k2', 200, map('b', 2));", &status));
+    EXPECT_TRUE(status.IsOK()) << status.msg;
+
+    ASSERT_TRUE(router->ExecuteDDL(db, "drop table " + t_legacy + ";", &status)) << status.msg;
+    ASSERT_TRUE(router->ExecuteDDL(db, "drop table " + t_codegen + ";", &status)) << status.msg;
+    ASSERT_TRUE(router->DropDB(db, &status)) << status.msg;
 }
 
 /* TODO: Only run test in standalone mode

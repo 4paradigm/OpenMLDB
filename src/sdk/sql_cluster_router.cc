@@ -1247,6 +1247,7 @@ std::shared_ptr<hybridse::sdk::ResultSet> SQLClusterRouter::ExecuteSQLBatchReque
 
 bool SQLClusterRouter::ExecuteInsert(const std::string& db, const std::string& sql, ::hybridse::sdk::Status* status) {
     RET_FALSE_IF_NULL_AND_WARN(status, "status is nullptr");
+    status->SetOK();
 
     std::shared_ptr<::openmldb::nameserver::TableInfo> table_info;
     std::vector<DefaultValueMap> default_maps;
@@ -1268,15 +1269,27 @@ bool SQLClusterRouter::ExecuteInsert(const std::string& db, const std::string& s
         return false;
     }
 
-    std::vector<size_t> fails;
+    constexpr size_t kMaxFailPeek = 10;
+    size_t fail_cnt = 0;
+    std::vector<std::string> fail_reasons;
+    auto record_fail = [&](size_t idx, absl::string_view reason) {
+        if (fail_cnt < kMaxFailPeek) {
+            if (fail_reasons.empty()) {
+                fail_reasons.reserve(kMaxFailPeek);
+            }
+            fail_reasons.emplace_back(absl::StrCat("row[", idx, "]: ", reason));
+        }
+        ++fail_cnt;
+    };
+
+    ::hybridse::sdk::Status row_status;
     if (!codegen_rows.empty()) {
         for (size_t i = 0; i < codegen_rows.size(); ++i) {
-            auto r = codegen_rows[i];
-            auto row = std::make_shared<SQLInsertRow>(table_info, schema, r, put_if_absent);
-            if (!PutRow(table_info->tid(), row, tablets, status)) {
-                LOG(WARNING) << "fail to put row[" << i << "] due to: " << status->msg;
-                fails.push_back(i);
-                continue;
+            auto row = std::make_shared<SQLInsertRow>(table_info, schema, codegen_rows[i], put_if_absent);
+            if (!PutRow(table_info->tid(), row, tablets, &row_status)) {
+                LOG(WARNING) << "fail to put row[" << i << "] due to: " << row_status.msg;
+                record_fail(i, row_status.msg);
+                row_status.SetOK();
             }
         }
     } else {
@@ -1286,23 +1299,20 @@ bool SQLClusterRouter::ExecuteInsert(const std::string& db, const std::string& s
             if (!row || !row->Init(0) || !row->IsComplete()) {
                 // TODO(hw): SQLInsertRow or DefaultValueMap needs print helper function
                 LOG(WARNING) << "fail to build row[" << i << "]";
-                fails.push_back(i);
+                record_fail(i, "fail to build row");
                 continue;
             }
-            if (!PutRow(table_info->tid(), row, tablets, status)) {
-                LOG(WARNING) << "fail to put row[" << i << "] due to: " << status->msg;
-                fails.push_back(i);
-                continue;
+            if (!PutRow(table_info->tid(), row, tablets, &row_status)) {
+                LOG(WARNING) << "fail to put row[" << i << "] due to: " << row_status.msg;
+                record_fail(i, row_status.msg);
+                row_status.SetOK();
             }
         }
     }
-    if (!fails.empty()) {
-        auto ori_size = fails.size();
-        // for peek
-        absl::Span<const size_t> slice(fails.data(), ori_size > 10 ? 10 : ori_size);
+    if (fail_cnt > 0) {
         SET_STATUS_AND_WARN(
             status, StatusCode::kCmdError,
-            absl::StrCat("insert values ", ori_size, " failed, failed rows peek: ", absl::StrJoin(slice, ",")));
+            absl::StrCat("insert values ", fail_cnt, " failed, failed rows peek: ", absl::StrJoin(fail_reasons, "; ")));
         return false;
     }
     return true;
