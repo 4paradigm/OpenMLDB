@@ -344,7 +344,7 @@ sbin/stop-all.sh
 
 如果需要清理所有服务的数据和日志，可以执行以下脚本：
 ```bash
-sbin/clean-all.sh
+sbin/clear-all.sh
 ```
 
 如果需要保留集群数据，请不要执行该脚本。

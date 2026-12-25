@@ -63,7 +63,7 @@ make NPROC=4
 - cmake 3.20 or later ( recommended < cmake 3.24)
 - jdk 8
 - python3, python setuptools, python wheel
-- If you'd like to compile thirdparty from source, checkout the [third-party's requirement](../../third-party/README.md) for extra dependencies
+- If you'd like to compile thirdparty from source, checkout the [third-party's requirement](../../../third-party/README.md) for extra dependencies
 
 ### Build and Install OpenMLDB
 
