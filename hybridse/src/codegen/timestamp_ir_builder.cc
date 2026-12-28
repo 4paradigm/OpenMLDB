@@ -228,7 +228,7 @@ bool TimestampIRBuilder::Hour(::llvm::BasicBlock* block, ::llvm::Value* value,
     }
     if (!IsInterger(ts->getType())) {
         LOG(WARNING)
-            << "fail Get Hour, input value should be timestamp or interger";
+            << "fail Get Hour, input value should be timestamp or integer";
         return false;
     }
     ::llvm::IRBuilder<> builder(block);

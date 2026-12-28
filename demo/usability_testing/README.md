@@ -62,7 +62,7 @@ ls /tmp/openmldb_test/t2/*.parquet
     ```{note}
     Data in HDFS is `$HDFS_PATH/openmldb_test/t1` and `$HDFS_PATH/openmldb_test/t2`, and the dst path is `$HDFS_PATH/openmldb_testout`. We can create dst dir when `SELECT INTO`, but it needs write permission of `$HDFS_PATH`. 
     ```
-    - Hive, you should create hive table t1&t2, load data to hive talbes, and give the hive path with database, e.g. 
+    - Hive, you should create hive table t1&t2, load data to hive tables, and give the hive path with database, e.g. 
     ```
     HIVE_PATH=hive://db1.
     sed "s#<src_path>#${HIVE_PATH}#" offline_test.sql.template > offline_test.sql

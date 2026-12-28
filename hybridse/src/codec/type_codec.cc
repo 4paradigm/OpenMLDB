@@ -154,8 +154,8 @@ int32_t GetStrFieldUnsafe(const int8_t* row, uint32_t col_idx,
         uint32_t total_length =
             *(reinterpret_cast<const uint32_t*>(row + VERSION_LENGTH));
         if (total_length < str_offset) {
-            LOG(WARNING) << "fail to get str field, total lenght < str_offset, "
-                            "pls check row encode. total lenght "
+            LOG(WARNING) << "fail to get str field, total length < str_offset, "
+                            "pls check row encode. total length "
                          << total_length << ", str_offset " << str_offset
                          << ", *(reinterpret_cast<const uint32_t*>(row + "
                             "VERSION_LENGTH)) "

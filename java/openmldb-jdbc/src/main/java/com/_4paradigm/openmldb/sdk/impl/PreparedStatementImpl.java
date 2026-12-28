@@ -267,7 +267,7 @@ public class PreparedStatementImpl extends PreparedStatement  {
                 } else if (DataType.kTypeTimestamp.equals(dataType)) {
                     ok = this.currentRow.AppendTimestamp((long) data);
                 } else {
-                    throw new SQLException("unkown data type " + dataType.toString());
+                    throw new SQLException("unknown data type " + dataType.toString());
                 }
             }
             if (!ok) {

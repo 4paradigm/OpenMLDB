@@ -1745,7 +1745,7 @@ Status BatchModeTransformer::ValidateWindowIndexOptimization(
     CHECK_TRUE(!window.sort().ValidSort() ||
                    node::ExprListNullOrEmpty(window.sort().orders()->order_expressions_)
                    || nullptr == window.sort().orders()->GetOrderExpressionExpr(0),
-               kPlanError, "Window node hasn't been optimzied")
+               kPlanError, "Window node hasn't been optimized")
     return Status::OK();
 }
 

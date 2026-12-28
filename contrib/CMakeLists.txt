@@ -16,7 +16,7 @@ function(add_contrib cmake_folder)
 
         file(GLOB contrib_files "${base_folder}/*")
         if (NOT contrib_files)
-            message(STATUS "submodule contrib/${base_folder} is missing or empty, update submodule manully ...")
+            message(STATUS "submodule contrib/${base_folder} is missing or empty, update submodule manually ...")
             execute_process(
                 COMMAND ${GIT_EXECUTABLE} submodule update --init -- ${CMAKE_SOURCE_DIR}/contrib/${base_folder}
                 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
