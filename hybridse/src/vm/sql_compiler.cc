@@ -205,7 +205,7 @@ Status SqlCompiler::BuildBatchRequestModePhysicalPlan(SqlContext* ctx, const ::h
         output_common_indices.size() < output_plan->GetOutputSchemaSize()) {
         CHECK_TRUE(output_plan->GetOutputSchemaSourceSize() == 2, kPlanError,
                    "Output plan should take 2 schema sources for "
-                   "non-trival common columns");
+                   "non-trivial common columns");
         CHECK_TRUE(output_plan->GetOutputSchemaSource(0)->size() ==
                        output_common_indices.size(),
                    kPlanError, "Illegal common column schema size");
@@ -227,7 +227,7 @@ Status SqlCompiler::BuildBatchRequestModePhysicalPlan(SqlContext* ctx, const ::h
         }
     } else {
         CHECK_TRUE(output_plan->GetOutputSchemaSourceSize() == 1, kPlanError,
-                   "Output plan should take 1 schema source for trival "
+                   "Output plan should take 1 schema source for trivial "
                    "common columns");
         ctx->schema = *(*output)->GetOutputSchema();
     }

@@ -219,7 +219,7 @@ absl::Status ArrayIRBuilder::Initialize(CodeGenContextBase* ctx, ::llvm::Value* 
     }
     if (args.size() != 1) {
         // require one argument that is array size
-        return absl::InvalidArgumentError("initialize array requries one argument which is array size");
+        return absl::InvalidArgumentError("initialize array requires one argument which is array size");
     }
     if (!args[0]->getType()->isIntegerTy()) {
         return absl::InvalidArgumentError("array size argument should be integer");

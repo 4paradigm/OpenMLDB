@@ -20,7 +20,7 @@ spark.files.maxPartitionBytes=134217728
 spark.sql.shuffle.partitions=200
 ```
 
-Take this for example if we save the configruation file as `/work/openmldb/bin/spark.conf`, we can start the SQL CLI with the parameter `--spark_conf` just like this.
+Take this for example if we save the configuration file as `/work/openmldb/bin/spark.conf`, we can start the SQL CLI with the parameter `--spark_conf` just like this.
 
 ```
 ./openmldb/bin/openmldb --zk_cluster=127.0.0.1:2181 --zk_root_path=/openmldb --role=sql_client --spark_conf=/work/openmldb/bin/spark.conf

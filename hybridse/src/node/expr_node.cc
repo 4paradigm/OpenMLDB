@@ -278,7 +278,7 @@ absl::StatusOr<const TypeNode*> ExprNode::CompatibleType(NodeManager* nm, const 
 
     // for composited types, there is no fallback type, requires exact match
     return absl::InvalidArgumentError(absl::Substitute(
-        "no compatiable type: composited type $0 and $1 requires exact match", lhs->DebugString(), rhs->DebugString()));
+        "no compatible type: composited type $0 and $1 requires exact match", lhs->DebugString(), rhs->DebugString()));
 }
 
 /**
@@ -1212,7 +1212,7 @@ Status ArrayElementExpr::InferAttr(ExprAnalysisContext* ctx) {
     if (arr_type->IsMap()) {
         auto map_type = arr_type->GetAsOrNull<MapType>();
         CHECK_TRUE(node::ExprNode::IsSafeCast(pos_type, map_type->key_type()), common::kTypeError,
-                   "incompatiable key type for ArrayElement, expect ", map_type->key_type()->DebugString(), ", got ",
+                   "incompatible key type for ArrayElement, expect ", map_type->key_type()->DebugString(), ", got ",
                    pos_type->DebugString());
 
         SetOutputType(map_type->value_type());

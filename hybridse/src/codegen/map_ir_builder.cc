@@ -654,7 +654,7 @@ absl::StatusOr<llvm::Value*> MapIRBuilder::EncodeArray(CodeGenContextBase* ctx_,
                                                        llvm::Value* arr_ptr, llvm::Value* arr_size) const {
     if (!arr_ptr->getType()->isPointerTy()) {
         return absl::InvalidArgumentError(
-            absl::Substitute("expect arr_ptr as poiner, but got $0", GetLlvmObjectString(arr_ptr->getType())));
+            absl::Substitute("expect arr_ptr as pointer, but got $0", GetLlvmObjectString(arr_ptr->getType())));
     }
 
     auto encode_key_vec_fn = GetOrBuildEncodeArrFunction(ctx_, arr_ptr->getType()->getPointerElementType());

@@ -182,7 +182,7 @@ class Aggregator : public BaseAggregator {
         auto output_type = output_schema_.Get(0).type();
         DLOG(INFO) << "output_type = " << Type_Name(output_type);
         if (output_type != type::kVarchar) {
-            LOG(ERROR) << "Unexpect output type for aggregation on kVarchar columns";
+            LOG(ERROR) << "Unexpected output type for aggregation on kVarchar columns";
             return Row();
         }
 

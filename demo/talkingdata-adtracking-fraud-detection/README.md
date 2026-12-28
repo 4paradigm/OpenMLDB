@@ -109,7 +109,7 @@ python3 predict.py
 
 ## Q&A
 
-Q: train_and_serve.py core dump at SetGPUAttribute... A: The pre-built xgboost python wheel may be imcompatible with
+Q: train_and_serve.py core dump at SetGPUAttribute... A: The pre-built xgboost python wheel may be incompatible with
 openmldb python sdk in your machine. You should xgboost from source.
 
 Checkout the xgboost source code, and `cd python-package && python setup.py install`, or build the

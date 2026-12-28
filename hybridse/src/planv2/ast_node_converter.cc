@@ -154,7 +154,7 @@ base::Status ConvertExprNode(const zetasql::ASTExpression* ast_expression, node:
             auto* case_expression = ast_expression->GetAsOrDie<zetasql::ASTCaseNoValueExpression>();
             auto& arguments = case_expression->arguments();
             CHECK_TRUE(arguments.size() >= 2, common::kSqlAstError,
-                       "Un-support case value expression with ilegal argument size")
+                       "Un-support case value expression with illegal argument size")
             node::ExprListNode* when_list_expr = node_manager->MakeExprList();
             node::ExprNode* else_expr = nullptr;
             size_t i = 0;
@@ -1582,7 +1582,7 @@ base::Status ConvertTableElement(const zetasql::ASTTableElement* element, node::
         }
         default: {
             return base::Status(common::kSqlAstError,
-                                absl::StrCat("unsupported table column elemnt: ", element->GetNodeKindString()));
+                                absl::StrCat("unsupported table column element: ", element->GetNodeKindString()));
         }
     }
     return base::Status::OK();
@@ -1634,7 +1634,7 @@ base::Status ConvertIndexOption(const zetasql::ASTOptionsEntry* entry, node::Nod
                 int field_expr_len = ast_struct_expr->field_expressions().size();
                 std::string key_str;
                 CHECK_TRUE(zetasql::AST_PATH_EXPRESSION == ast_struct_expr->field_expression(0)->node_kind(),
-                           common::kSqlAstError, "Invaid index key, should be path expression");
+                           common::kSqlAstError, "Invalid index key, should be path expression");
                 CHECK_STATUS(AstPathExpressionToString(
                     ast_struct_expr->field_expression(0)->GetAsOrNull<zetasql::ASTPathExpression>(), &key_str));
 
@@ -1644,7 +1644,7 @@ base::Status ConvertIndexOption(const zetasql::ASTOptionsEntry* entry, node::Nod
                 for (int i = 1; i < field_expr_len; ++i) {
                     std::string key;
                     CHECK_TRUE(zetasql::AST_PATH_EXPRESSION == ast_struct_expr->field_expression(i)->node_kind(),
-                               common::kSqlAstError, "Invaid index key, should be path expression");
+                               common::kSqlAstError, "Invalid index key, should be path expression");
                     CHECK_STATUS(AstPathExpressionToString(
                         ast_struct_expr->field_expression(i)->GetAsOrNull<zetasql::ASTPathExpression>(), &key));
                     index_keys->AddKey(key);
@@ -1660,7 +1660,7 @@ base::Status ConvertIndexOption(const zetasql::ASTOptionsEntry* entry, node::Nod
     } else if (absl::EqualsIgnoreCase("ts", name_v)) {
         std::string column_name;
         CHECK_TRUE(zetasql::AST_PATH_EXPRESSION == entry->value()->node_kind(), common::kSqlAstError,
-                   "Invaid index ts, should be path expression");
+                   "Invalid index ts, should be path expression");
         CHECK_STATUS(
             AstPathExpressionToString(entry->value()->GetAsOrNull<zetasql::ASTPathExpression>(), &column_name));
         *output = node_manager->MakeIndexTsNode(column_name);
@@ -1740,7 +1740,7 @@ base::Status ConvertIndexOption(const zetasql::ASTOptionsEntry* entry, node::Nod
                     parens_struct->field_expressions().size() == 2, common::kSqlAstError,
                     "ASTStructConstructorWithParens has expression size = ", parens_struct->field_expressions().size());
                 CHECK_TRUE(zetasql::AST_PATH_EXPRESSION == parens_struct->field_expression(0)->node_kind(),
-                           common::kSqlAstError, "Invaid index version, should be path expression");
+                           common::kSqlAstError, "Invalid index version, should be path expression");
                 CHECK_STATUS(AstPathExpressionToString(
                     parens_struct->field_expression(0)->GetAsOrNull<zetasql::ASTPathExpression>(), &column_name));
                 int64_t val;

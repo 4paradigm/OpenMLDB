@@ -203,7 +203,7 @@ bool TabletSdkImpl::GetSchema(const std::string& db, const std::string& table,
     }
     if (cntl.Failed()) {
         status->code = (common::kConnError);
-        status->msg = ("rpc controll error");
+        status->msg = ("rpc control error");
         return false;
     }
     schema->CopyFrom(response.schema());
